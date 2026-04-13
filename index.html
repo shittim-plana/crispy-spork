@@ -1,0 +1,1928 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Prompt Editor</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Noto+Serif+KR:wght@300;400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:        #0c0b09;
+  --surface:   #141210;
+  --surface2:  #201d18;
+  --surface3:  #2a2620;
+  --border:    #38342a;
+  --border2:   #4a4438;
+  --gold:      #c8922a;
+  --gold-dim:  #8a6318;
+  --gold-pale: #f0d080;
+  --teal:      #4a9e8c;
+  --teal-dim:  #2d6b5e;
+  --red:       #c85050;
+  --text:      #e8e0cc;
+  --text-muted:#a09080;
+  --text-faint:#6a6050;
+  --preview-bg:#13110e;
+  /* theme toggle icon */
+  --theme-icon:'☀';
+}
+
+[data-theme="light"] {
+  --bg:        #faf8f2;
+  --surface:   #f2ede0;
+  --surface2:  #ebe4d2;
+  --surface3:  #e0d8c4;
+  --border:    #c8bfa0;
+  --border2:   #b8ac88;
+  --gold:      #9a6810;
+  --gold-dim:  #7a5010;
+  --gold-pale: #4a3000;
+  --teal:      #2a7a6a;
+  --teal-dim:  #1a5a4e;
+  --red:       #b03030;
+  --text:      #2a2418;
+  --text-muted:#6b5c40;
+  --text-faint:#9a8c70;
+  --preview-bg:#f5f0e4;
+  --theme-icon:'🌙';
+}
+
+/* ── THEME TOGGLE BTN ── */
+#theme-btn::after { content: var(--theme-icon); }
+#theme-btn {
+  font-size: 13px;
+  line-height: 1;
+  min-width: 30px;
+  justify-content: center;
+}
+
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Noto Serif KR',serif;overflow:hidden;}
+
+body{display:flex;flex-direction:column;height:100dvh;}
+
+/* ── NOISE OVERLAY ── */
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  opacity:0.025;pointer-events:none;z-index:999;
+}
+[data-theme="light"] body::before { opacity:0.012; }
+
+/* ══ HEADER ══════════════════════════════════════════ */
+header{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 14px;
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+  box-shadow:0 1px 12px rgba(0,0,0,0.5);
+  flex-shrink:0;z-index:10;
+}
+
+.logo{
+  font-family:'Cinzel',serif;font-size:12px;font-weight:600;
+  color:var(--gold);letter-spacing:0.12em;white-space:nowrap;
+  flex-shrink:0;
+}
+
+.file-area{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;}
+
+#fname-display{
+  font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:400;
+  color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  cursor:pointer;padding:2px 5px;border-radius:4px;transition:background .15s;
+}
+#fname-display:hover{background:var(--surface3);}
+
+#fname-input{
+  display:none;font-family:'JetBrains Mono',monospace;font-size:12px;
+  color:var(--text);background:var(--surface3);
+  border:1px solid var(--gold-dim);border-radius:4px;
+  padding:2px 6px;outline:none;width:100%;
+}
+
+.hdr-stats{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text-faint);letter-spacing:.03em;}
+
+.hdr-btns{display:flex;gap:5px;flex-shrink:0;}
+
+.btn{
+  display:flex;align-items:center;gap:4px;
+  padding:6px 10px;border:1px solid var(--border2);border-radius:6px;
+  font-family:'Noto Serif KR',serif;font-size:11px;cursor:pointer;
+  transition:all .15s;white-space:nowrap;-webkit-user-select:none;user-select:none;
+}
+.btn svg{width:13px;height:13px;flex-shrink:0;}
+.btn-ghost{background:transparent;color:var(--text-muted);}
+.btn-ghost:active{background:var(--surface3);color:var(--text);}
+.btn-gold{background:linear-gradient(135deg,#8a6318,#c8922a);color:#0c0b09;border-color:transparent;font-weight:600;box-shadow:0 1px 8px rgba(200,146,42,.3);}
+.btn-gold:active{filter:brightness(.85);}
+[data-theme="light"] .btn-gold{background:linear-gradient(135deg,#7a5010,#b07820);color:#faf8f2;box-shadow:0 1px 8px rgba(154,104,16,.25);}
+.btn-teal{background:var(--teal-dim);color:var(--text);border-color:var(--teal-dim);}
+[data-theme="light"] .btn-teal{color:#faf8f2;}
+.btn-teal:active{filter:brightness(1.2);}
+
+/* ══ VIEW TABS ═══════════════════════════════════════ */
+.view-tabs{
+  display:flex;gap:0;background:var(--surface);
+  border-bottom:1px solid var(--border);flex-shrink:0;
+  padding:0 10px;
+}
+.vtab{
+  font-family:'JetBrains Mono',monospace;font-size:10px;
+  padding:7px 12px;cursor:pointer;color:var(--text-muted);
+  border-bottom:2px solid transparent;transition:all .15s;
+  -webkit-user-select:none;user-select:none;letter-spacing:.05em;
+}
+.vtab.active{color:var(--gold);border-bottom-color:var(--gold);}
+.vtab:hover{color:var(--text);}
+
+.vtab-spacer{flex:1;}
+#unsaved-dot{
+  width:6px;height:6px;border-radius:50%;background:var(--gold);
+  align-self:center;margin-left:4px;display:none;
+  animation:pulse 1.5s infinite;
+}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+
+/* ══ MD TOOLBAR ══════════════════════════════════════ */
+.md-toolbar{
+  display:flex;align-items:center;flex-wrap:wrap;gap:1px;
+  padding:5px 8px;background:var(--surface2);
+  border-bottom:1px solid var(--border);flex-shrink:0;
+}
+
+.md-btn{
+  display:flex;align-items:center;justify-content:center;
+  min-width:28px;height:26px;padding:0 5px;
+  border:none;background:transparent;border-radius:4px;
+  cursor:pointer;color:var(--text-muted);
+  font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:500;
+  transition:all .12s;flex-shrink:0;-webkit-user-select:none;user-select:none;
+}
+.md-btn svg{width:13px;height:13px;}
+.md-btn:active,.md-btn:hover{background:var(--surface3);color:var(--gold-pale);}
+.md-btn.active{background:var(--surface3);color:var(--gold);}
+
+.md-sep{width:1px;height:16px;background:var(--border);margin:0 2px;flex-shrink:0;}
+.md-group{display:flex;align-items:center;gap:1px;}
+
+/* snippet pill */
+.snip-pill{
+  font-family:'JetBrains Mono',monospace;font-size:9px;
+  padding:2px 7px;border-radius:10px;border:1px solid var(--border2);
+  background:transparent;color:var(--text-faint);cursor:pointer;
+  transition:all .15s;white-space:nowrap;
+}
+.snip-pill:hover{border-color:var(--teal-dim);color:var(--teal);background:rgba(74,158,140,.1);}
+.snip-pill:active{background:rgba(74,158,140,.2);}
+
+/* ══ FIND/REPLACE BAR ════════════════════════════════ */
+#fr-bar{
+  display:none;flex-direction:column;gap:5px;
+  padding:7px 12px;background:var(--surface2);
+  border-bottom:1px solid var(--border);flex-shrink:0;
+}
+#fr-bar.open{display:flex;}
+.fr-row{display:flex;align-items:center;gap:6px;}
+.fr-input{
+  flex:1;font-family:'JetBrains Mono',monospace;font-size:12px;
+  padding:5px 8px;border:1px solid var(--border2);border-radius:5px;
+  background:var(--surface3);color:var(--text);outline:none;
+  transition:border-color .15s;
+}
+.fr-input:focus{border-color:var(--gold-dim);}
+.fr-count{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-muted);min-width:60px;}
+.fr-action{
+  font-family:'JetBrains Mono',monospace;font-size:10px;
+  padding:4px 8px;border:1px solid var(--border2);border-radius:5px;
+  background:var(--surface3);color:var(--text-muted);cursor:pointer;
+  transition:all .15s;white-space:nowrap;
+}
+.fr-action:hover{background:var(--surface);color:var(--text);}
+.fr-action.primary{border-color:var(--gold-dim);color:var(--gold);}
+.fr-close{
+  width:24px;height:24px;border:none;background:transparent;
+  color:var(--text-faint);cursor:pointer;border-radius:4px;display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;
+}
+.fr-close:hover{color:var(--text);}
+.fr-close svg{width:12px;height:12px;}
+
+/* ══ SNIPPET DRAWER ══════════════════════════════════ */
+#snip-drawer{
+  position:fixed;bottom:0;left:0;right:0;z-index:50;
+  background:var(--surface);border-top:1px solid var(--border2);
+  box-shadow:0 -4px 24px rgba(0,0,0,.6);
+  transform:translateY(100%);transition:transform .25s cubic-bezier(.32,0,.24,1);
+  max-height:55dvh;overflow-y:auto;
+}
+#snip-drawer.open{transform:translateY(0);}
+
+.snip-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 16px 8px;border-bottom:1px solid var(--border);
+  font-family:'Cinzel',serif;font-size:11px;color:var(--gold);letter-spacing:.1em;
+  position:sticky;top:0;background:var(--surface);
+}
+.snip-close{
+  border:none;background:transparent;color:var(--text-muted);cursor:pointer;
+  font-size:18px;line-height:1;padding:0 2px;
+}
+
+.snip-sections{padding:10px 14px 20px;display:flex;flex-direction:column;gap:14px;}
+
+.snip-section h4{
+  font-family:'JetBrains Mono',monospace;font-size:9px;
+  color:var(--text-faint);letter-spacing:.1em;text-transform:uppercase;
+  margin-bottom:6px;
+}
+
+.snip-grid{display:flex;flex-wrap:wrap;gap:5px;}
+
+.snip-card{
+  display:flex;flex-direction:column;gap:2px;
+  padding:7px 10px;border:1px solid var(--border);border-radius:7px;
+  background:var(--surface2);cursor:pointer;transition:all .15s;
+  min-width:120px;
+}
+.snip-card:hover{border-color:var(--gold-dim);background:var(--surface3);}
+.snip-card:active{border-color:var(--gold);}
+.snip-card-title{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text);font-weight:500;}
+.snip-card-desc{font-family:'Noto Serif KR',serif;font-size:9px;color:var(--text-faint);}
+
+/* ══ MAIN PANE ════════════════════════════════════════ */
+.pane-wrap{flex:1;overflow:hidden;display:flex;position:relative;}
+
+.editor-slot{
+  flex:1;overflow:hidden;display:flex;position:relative;
+}
+
+/* Gutter: left-side line error markers — reliable on all mobile browsers */
+#editor-gutter{
+  width:10px;
+  flex-shrink:0;
+  overflow:hidden;
+  position:relative;
+  background:var(--surface);
+  border-right:1px solid var(--border);
+  pointer-events:none;
+  z-index:2;
+}
+.gutter-mark{
+  position:absolute;
+  left:2px;
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  transform:translateY(-50%);
+  opacity:.9;
+}
+.gutter-mark.error  { background:var(--red); }
+.gutter-mark.warning{ background:var(--gold); }
+.gutter-mark.info   { background:var(--teal); opacity:.5; }
+
+#editor{
+  flex:1;
+  height:100%;
+  padding:14px 12px 80px;
+  border:none;outline:none;
+  background:transparent;
+  resize:none;
+  font-family:'JetBrains Mono',monospace;
+  font-size:14px;
+  line-height:1.75;
+  color:var(--text);
+  caret-color:var(--gold);
+  -webkit-overflow-scrolling:touch;
+  overflow-y:auto;
+  tab-size:4;
+}
+#editor::placeholder{color:var(--text-faint);font-style:italic;}
+
+#preview{
+  display:none;
+  width:100%;height:100%;
+  padding:16px 18px 80px;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  background:var(--preview-bg);
+}
+#preview.active{display:block;}
+
+/* split */
+.pane-wrap.split .editor-slot{width:50%;border-right:1px solid var(--border);}
+.pane-wrap.split #preview{display:block;width:50%;}
+
+/* ── Preview typography ── */
+#preview h1{font-family:'Cinzel',serif;font-size:1.4em;color:var(--gold-pale);border-bottom:1px solid var(--border2);padding-bottom:.3em;margin:1em 0 .5em;}
+#preview h2{font-family:'Cinzel',serif;font-size:1.15em;color:var(--gold);margin:1em 0 .4em;}
+#preview h3{font-family:'JetBrains Mono',monospace;font-size:1em;color:var(--teal);margin:.8em 0 .3em;letter-spacing:.05em;}
+#preview h4,#preview h5,#preview h6{font-family:'JetBrains Mono',monospace;font-size:.9em;color:var(--text-muted);margin:.7em 0 .2em;}
+#preview p{line-height:1.8;margin:.5em 0;font-size:.9em;}
+#preview strong{color:var(--gold-pale);font-weight:600;}
+#preview em{color:var(--teal);font-style:italic;}
+#preview del{color:var(--text-faint);}
+#preview code{
+  font-family:'JetBrains Mono',monospace;font-size:.82em;
+  background:var(--surface3);color:var(--gold-pale);
+  padding:1px 5px;border-radius:3px;border:1px solid var(--border);
+}
+#preview pre{
+  background:var(--surface2);border:1px solid var(--border2);
+  border-radius:7px;padding:12px 14px;margin:.7em 0;overflow-x:auto;
+}
+#preview pre code{background:transparent;border:none;padding:0;font-size:.82em;color:var(--text-muted);}
+#preview blockquote{
+  border-left:3px solid var(--gold-dim);padding:.3em .8em;
+  margin:.6em 0;background:rgba(200,146,42,.05);border-radius:0 5px 5px 0;
+  color:var(--text-muted);font-style:italic;
+}
+#preview ul,#preview ol{padding-left:1.4em;margin:.5em 0;}
+#preview li{margin:.2em 0;line-height:1.7;font-size:.9em;}
+#preview hr{border:none;border-top:1px solid var(--border2);margin:1em 0;}
+#preview a{color:var(--teal);text-decoration:underline;text-underline-offset:2px;}
+#preview table{border-collapse:collapse;width:100%;margin:.7em 0;font-size:.85em;}
+#preview th{background:var(--surface3);color:var(--gold);padding:6px 10px;border:1px solid var(--border2);font-family:'JetBrains Mono',monospace;}
+#preview td{padding:5px 10px;border:1px solid var(--border);color:var(--text);}
+#preview tr:nth-child(even) td{background:rgba(255,255,255,.02);}
+/* highlight {{char}} {{user}} style vars */
+#preview .var-tag{
+  display:inline-block;font-family:'JetBrains Mono',monospace;font-size:.78em;
+  background:rgba(74,158,140,.15);color:var(--teal);
+  border:1px solid var(--teal-dim);border-radius:3px;padding:0 4px;
+}
+#preview .inst-tag{
+  display:inline-block;font-family:'JetBrains Mono',monospace;font-size:.78em;
+  background:rgba(200,146,42,.12);color:var(--gold);
+  border:1px solid var(--gold-dim);border-radius:3px;padding:0 4px;
+}
+
+/* ══ BOTTOM BAR ══════════════════════════════════════ */
+.bottom-bar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:7px 14px;padding-bottom:max(7px,env(safe-area-inset-bottom));
+  background:var(--surface);border-top:1px solid var(--border);
+  flex-shrink:0;gap:8px;
+}
+#status{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text-faint);}
+.bottom-right{display:flex;gap:5px;align-items:center;}
+.size-ctrl{display:flex;align-items:center;gap:3px;}
+.size-btn{
+  width:22px;height:22px;border:none;background:transparent;
+  color:var(--text-muted);cursor:pointer;border-radius:4px;font-size:14px;
+  display:flex;align-items:center;justify-content:center;transition:all .12s;
+  -webkit-user-select:none;user-select:none;
+}
+.size-btn:active{background:var(--surface3);}
+#size-lbl{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text-faint);min-width:22px;text-align:center;}
+
+/* ══ TOAST ════════════════════════════════════════════ */
+#toast{
+  position:fixed;bottom:60px;left:50%;z-index:200;
+  transform:translateX(-50%) translateY(12px);
+  background:var(--surface2);color:var(--gold-pale);
+  border:1px solid var(--border2);
+  font-family:'JetBrains Mono',monospace;font-size:11px;
+  padding:7px 14px;border-radius:20px;
+  opacity:0;pointer-events:none;transition:all .22s;
+  white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,.5);
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+#file-input{display:none;}
+
+/* ══ SCROLLBAR ════════════════════════════════════════ */
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+::-webkit-scrollbar-thumb:hover{background:var(--text-faint);}
+[data-theme="light"] ::-webkit-scrollbar-thumb{background:var(--border2);}
+[data-theme="light"] ::-webkit-scrollbar-thumb:hover{background:var(--text-muted);}
+
+/* ══ WORD REPLACE DRAWER ══════════════════════════════ */
+#wr-drawer{
+  position:fixed;bottom:0;left:0;right:0;z-index:60;
+  background:var(--surface);border-top:1px solid var(--border2);
+  box-shadow:0 -6px 32px rgba(0,0,0,.7);
+  transform:translateY(100%);transition:transform .27s cubic-bezier(.32,0,.24,1);
+  max-height:70dvh;display:flex;flex-direction:column;
+}
+#wr-drawer.open{transform:translateY(0);}
+
+.wr-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 16px 10px;border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.wr-title{
+  font-family:'Cinzel',serif;font-size:11px;color:var(--gold);
+  letter-spacing:.12em;display:flex;align-items:center;gap:8px;
+}
+.wr-badge{
+  font-family:'JetBrains Mono',monospace;font-size:9px;
+  background:var(--gold-dim);color:#0c0b09;
+  padding:1px 6px;border-radius:8px;font-weight:600;
+}
+.wr-header-btns{display:flex;gap:5px;align-items:center;}
+
+.wr-body{flex:1;overflow-y:auto;padding:10px 14px;}
+
+.wr-list{display:flex;flex-direction:column;gap:6px;margin-bottom:10px;}
+
+.wr-row{
+  display:flex;align-items:center;gap:6px;
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:8px;padding:7px 8px;
+  transition:border-color .15s;
+}
+.wr-row:has(.wr-toggle:checked){border-color:var(--gold-dim);}
+.wr-row.disabled{opacity:.4;}
+
+.wr-toggle{
+  appearance:none;-webkit-appearance:none;
+  width:16px;height:16px;border:1px solid var(--border2);
+  border-radius:3px;background:transparent;cursor:pointer;
+  flex-shrink:0;position:relative;transition:all .15s;
+}
+.wr-toggle:checked{background:var(--gold-dim);border-color:var(--gold);}
+.wr-toggle:checked::after{
+  content:'✓';position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%);font-size:9px;color:#0c0b09;font-weight:700;
+}
+
+.wr-from,.wr-to{
+  flex:1;font-family:'JetBrains Mono',monospace;font-size:12px;
+  padding:4px 7px;border:1px solid var(--border);border-radius:5px;
+  background:var(--surface3);color:var(--text);outline:none;
+  transition:border-color .15s;min-width:0;
+}
+.wr-from:focus{border-color:var(--red);}
+.wr-to:focus{border-color:var(--teal-dim);}
+.wr-from::placeholder{color:var(--text-faint);font-style:italic;}
+.wr-to::placeholder{color:var(--text-faint);font-style:italic;}
+
+.wr-arrow{
+  font-family:'JetBrains Mono',monospace;font-size:11px;
+  color:var(--text-faint);flex-shrink:0;user-select:none;
+}
+
+.wr-del{
+  width:22px;height:22px;border:none;background:transparent;
+  color:var(--text-faint);cursor:pointer;border-radius:4px;
+  font-size:14px;display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;transition:all .12s;
+}
+.wr-del:hover{background:rgba(200,80,80,.15);color:var(--red);}
+
+.wr-add-row{
+  display:flex;gap:6px;margin-bottom:8px;
+}
+
+.wr-footer{
+  display:flex;gap:6px;padding:10px 14px;padding-bottom:max(10px,env(safe-area-inset-bottom));
+  border-top:1px solid var(--border);flex-shrink:0;
+  background:var(--surface);
+}
+
+.wr-stat{
+  font-family:'JetBrains Mono',monospace;font-size:9px;
+  color:var(--text-faint);align-self:center;flex:1;
+}
+
+/* Case sensitive toggle pill */
+.wr-opt{
+  display:flex;align-items:center;gap:5px;
+  font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text-muted);
+  padding:4px 8px;border:1px solid var(--border);border-radius:5px;
+  cursor:pointer;transition:all .15s;user-select:none;
+}
+.wr-opt input{display:none;}
+.wr-opt.active{border-color:var(--gold-dim);color:var(--gold);}
+
+/* preview highlight in editor — CSS only via ::selection */
+.wr-preview-chip{
+  display:inline-flex;align-items:center;gap:3px;
+  font-family:'JetBrains Mono',monospace;font-size:9px;
+  padding:1px 5px;border-radius:3px;
+}
+.wr-from-chip{background:rgba(200,80,80,.15);color:var(--red);border:1px solid rgba(200,80,80,.3);}
+.wr-to-chip{background:rgba(74,158,140,.15);color:var(--teal);border:1px solid rgba(74,158,140,.3);}
+
+.wr-preset-item{
+  padding:8px 14px;font-family:'JetBrains Mono',monospace;font-size:11px;
+  color:var(--text-muted);cursor:pointer;transition:all .12s;
+  border-left:2px solid transparent;
+}
+.wr-preset-item:hover{background:var(--surface3);color:var(--gold);border-left-color:var(--gold-dim);}
+
+/* Apply button cooldown state */
+.btn-gold:disabled,.btn-gold[data-applying]{
+  opacity:.45;pointer-events:none;filter:none;
+}
+
+/* ══ MD CHECKER DRAWER ════════════════════════════════ */
+#mdc-drawer{
+  position:fixed;bottom:0;left:0;right:0;z-index:60;
+  background:var(--surface);border-top:1px solid var(--border2);
+  box-shadow:0 -6px 32px rgba(0,0,0,.7);
+  transform:translateY(100%);transition:transform .27s cubic-bezier(.32,0,.24,1);
+  max-height:65dvh;display:flex;flex-direction:column;
+}
+#mdc-drawer.open{transform:translateY(0);}
+
+.mdc-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 16px 10px;border-bottom:1px solid var(--border);flex-shrink:0;
+}
+.mdc-title{font-family:'Cinzel',serif;font-size:11px;color:var(--gold);letter-spacing:.12em;display:flex;align-items:center;gap:8px;}
+.mdc-body{flex:1;overflow-y:auto;padding:10px 14px 16px;}
+
+.mdc-summary{
+  display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;
+}
+.mdc-pill{
+  font-family:'JetBrains Mono',monospace;font-size:9px;
+  padding:3px 9px;border-radius:10px;font-weight:600;
+}
+.mdc-pill.error  {background:rgba(200,80,80,.15);color:var(--red);border:1px solid rgba(200,80,80,.3);}
+.mdc-pill.warning{background:rgba(200,146,42,.15);color:var(--gold);border:1px solid rgba(200,146,42,.3);}
+.mdc-pill.info   {background:rgba(74,158,140,.1);color:var(--teal);border:1px solid rgba(74,158,140,.3);}
+.mdc-pill.ok     {background:rgba(74,158,140,.1);color:var(--teal);border:1px solid rgba(74,158,140,.3);}
+
+.mdc-issue{
+  display:flex;align-items:flex-start;gap:8px;
+  padding:8px 10px;border-radius:7px;
+  background:var(--surface2);border:1px solid var(--border);
+  margin-bottom:6px;cursor:pointer;transition:border-color .15s;
+}
+.mdc-issue:hover{border-color:var(--border2);}
+.mdc-issue:active{border-color:var(--gold-dim);}
+.mdc-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-top:4px;}
+.mdc-dot.error  {background:var(--red);}
+.mdc-dot.warning{background:var(--gold);}
+.mdc-dot.info   {background:var(--teal);}
+.mdc-issue-text{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text);line-height:1.5;}
+.mdc-issue-sub {font-size:9px;color:var(--text-faint);margin-top:2px;}
+.mdc-issue-line{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text-faint);margin-left:auto;flex-shrink:0;padding-top:3px;}
+
+.mdc-empty{
+  text-align:center;padding:28px 0;
+  font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-faint);
+}
+
+/* ══ LIGHT MODE SHADOW OVERRIDES ══════════════════════ */
+[data-theme="light"] header {
+  box-shadow: 0 1px 8px rgba(0,0,0,.12);
+}
+[data-theme="light"] #snip-drawer,
+[data-theme="light"] #wr-drawer,
+[data-theme="light"] #mdc-drawer {
+  box-shadow: 0 -4px 24px rgba(0,0,0,.15);
+}
+[data-theme="light"] #toast {
+  box-shadow: 0 4px 20px rgba(0,0,0,.15);
+}
+[data-theme="light"] #preview blockquote {
+  background: rgba(154,104,16,.07);
+}
+[data-theme="light"] #preview tr:nth-child(even) td {
+  background: rgba(0,0,0,.03);
+}
+[data-theme="light"] #preview .var-tag {
+  background: rgba(42,122,106,.12);
+}
+[data-theme="light"] #preview .inst-tag {
+  background: rgba(154,104,16,.1);
+}
+[data-theme="light"] .wr-from-chip { background: rgba(176,48,48,.1); }
+[data-theme="light"] .wr-to-chip   { background: rgba(42,122,106,.1); }
+[data-theme="light"] .mdc-pill.error   { background: rgba(176,48,48,.1); }
+[data-theme="light"] .mdc-pill.warning { background: rgba(154,104,16,.1); }
+[data-theme="light"] .mdc-pill.info,
+[data-theme="light"] .mdc-pill.ok      { background: rgba(42,122,106,.08); }
+[data-theme="light"] .snip-pill:hover  { background: rgba(42,122,106,.08); }
+</style>
+</head>
+<body>
+
+<!-- ══ HEADER ═══════════════════════════════════════ -->
+<header>
+  <div class="logo">✦ PROMPT</div>
+  <div class="file-area">
+    <span id="fname-display">untitled.md</span>
+    <input id="fname-input" type="text" value="untitled.md" autocomplete="off" spellcheck="false">
+    <span class="hdr-stats" id="hdr-stats">0자</span>
+  </div>
+  <div class="hdr-btns">
+    <button class="btn btn-ghost" id="theme-btn" title="라이트/다크 모드 전환" aria-label="테마 전환"></button>
+    <button class="btn btn-ghost" id="import-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      열기
+    </button>
+    <button class="btn btn-gold" id="export-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      저장
+    </button>
+  </div>
+</header>
+
+<!-- ══ VIEW TABS ════════════════════════════════════ -->
+<div class="view-tabs">
+  <div class="vtab active" data-view="edit">편집</div>
+  <div class="vtab" data-view="split">분할</div>
+  <div class="vtab" data-view="preview">미리보기</div>
+  <div class="vtab-spacer"></div>
+  <div id="unsaved-dot"></div>
+</div>
+
+<!-- ══ MD TOOLBAR ═══════════════════════════════════ -->
+<div class="md-toolbar" id="md-toolbar">
+
+  <!-- Headings -->
+  <div class="md-group">
+    <button class="md-btn" data-wrap="# " data-line title="H1">H1</button>
+    <button class="md-btn" data-wrap="## " data-line title="H2">H2</button>
+    <button class="md-btn" data-wrap="### " data-line title="H3">H3</button>
+  </div>
+  <div class="md-sep"></div>
+
+  <!-- Inline -->
+  <div class="md-group">
+    <button class="md-btn" data-wrap="**" title="굵게">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/><path d="M6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/></svg>
+    </button>
+    <button class="md-btn" data-wrap="*" title="기울임">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="19" y1="4" x2="10" y2="4"/><line x1="14" y1="20" x2="5" y2="20"/><line x1="15" y1="4" x2="9" y2="20"/></svg>
+    </button>
+    <button class="md-btn" data-wrap="~~" title="취소선">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><path d="M16 6C16 6 14.5 4 12 4s-4 1.5-4 4c0 2 1.5 3 3 3"/><path d="M8 18c0 0 1.5 2 4 2s4-1.5 4-4c0-2-1.5-3-3-3"/></svg>
+    </button>
+    <button class="md-btn" data-wrap="`" title="인라인 코드">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+    </button>
+  </div>
+  <div class="md-sep"></div>
+
+  <!-- Blocks -->
+  <div class="md-group">
+    <button class="md-btn" data-wrap="> " data-line title="인용">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/></svg>
+    </button>
+    <button class="md-btn" data-block-code title="코드 블록">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+    </button>
+    <button class="md-btn" data-wrap="- " data-line title="목록">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><circle cx="5" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="5" cy="18" r="1" fill="currentColor" stroke="none"/></svg>
+    </button>
+    <button class="md-btn" data-hr title="구분선">—</button>
+  </div>
+  <div class="md-sep"></div>
+
+  <!-- Bot-specific quick inserts -->
+  <div class="md-group" style="gap:3px;">
+    <button class="snip-pill" data-insert="{{char}}">char</button>
+    <button class="snip-pill" data-insert="{{user}}">user</button>
+    <button class="snip-pill" data-insert="&lt;START&gt;">START</button>
+    <button class="snip-pill" id="snip-open-btn">+ 스니펫</button>
+  </div>
+
+  <!-- right side -->
+  <div style="margin-left:auto;display:flex;gap:3px;align-items:center;">
+    <button class="md-btn" id="mdc-open-btn" title="마크다운 검사" style="position:relative;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      <span id="mdc-toolbar-badge" style="display:none;position:absolute;top:2px;right:2px;width:6px;height:6px;border-radius:50%;background:var(--red);"></span>
+    </button>
+    <button class="md-btn" id="wr-open-btn" title="단어 교체 매니저" style="position:relative;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+      <span id="wr-toolbar-badge" style="display:none;position:absolute;top:2px;right:2px;width:6px;height:6px;border-radius:50%;background:var(--gold);"></span>
+    </button>
+    <button class="md-btn" id="fr-toggle-btn" title="찾기/바꾸기">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    </button>
+    <button class="md-btn" id="clear-btn" title="전체 지우기">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+    </button>
+  </div>
+</div>
+
+<!-- ══ FIND/REPLACE ══════════════════════════════════ -->
+<div id="fr-bar">
+  <div class="fr-row">
+    <input class="fr-input" id="fr-find" placeholder="찾기…" autocomplete="off" spellcheck="false">
+    <span class="fr-count" id="fr-count"></span>
+    <button class="fr-action" id="fr-prev">◀</button>
+    <button class="fr-action" id="fr-next">▶</button>
+    <button class="fr-close" id="fr-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+  </div>
+  <div class="fr-row">
+    <input class="fr-input" id="fr-replace" placeholder="바꾸기…" autocomplete="off" spellcheck="false">
+    <button class="fr-action primary" id="fr-replace-btn">바꾸기</button>
+    <button class="fr-action primary" id="fr-replace-all">모두</button>
+  </div>
+</div>
+
+<!-- ══ MAIN PANE ═════════════════════════════════════ -->
+<div class="pane-wrap" id="pane-wrap">
+  <div class="editor-slot" id="editor-slot">
+    <div id="editor-gutter" aria-hidden="true"></div>
+    <textarea id="editor"
+      placeholder="# 캐릭터 이름&#10;&#10;여기에 봇 프롬프트나 로어북을 작성하세요.&#10;&#10;**굵게**, *기울임*, `코드`, {{char}}, {{user}} 등 지원."
+      spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
+  </div>
+  <div id="preview"></div>
+</div>
+
+<!-- ══ BOTTOM BAR ════════════════════════════════════ -->
+<div class="bottom-bar">
+  <span id="status">0자 · 0줄 · 0단어</span>
+  <div class="bottom-right">
+    <button class="btn btn-ghost" id="new-btn" style="font-size:10px;padding:5px 9px;">+ 새 파일</button>
+    <div class="size-ctrl">
+      <button class="size-btn" id="sz-dec">−</button>
+      <span id="size-lbl">14px</span>
+      <button class="size-btn" id="sz-inc">+</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══ MD CHECKER DRAWER ════════════════════════════ -->
+<div id="mdc-drawer">
+  <div class="mdc-header">
+    <div class="mdc-title">
+      ✦ 마크다운 검사
+      <span id="mdc-score"></span>
+    </div>
+    <div style="display:flex;gap:5px;align-items:center;">
+      <button class="fr-action primary" id="mdc-run-btn" style="font-size:10px;">다시 검사</button>
+      <button class="snip-close" id="mdc-close">×</button>
+    </div>
+  </div>
+  <div class="mdc-body">
+    <div class="mdc-summary" id="mdc-summary"></div>
+    <div id="mdc-list"></div>
+  </div>
+</div>
+
+<!-- ══ WORD REPLACE DRAWER ═══════════════════════════ -->
+<div id="wr-drawer">
+  <div class="wr-header">
+    <div class="wr-title">
+      ✦ 단어 교체 매니저
+      <span class="wr-badge" id="wr-badge">0</span>
+    </div>
+    <div class="wr-header-btns">
+      <label class="wr-opt" id="wr-case-opt" title="대소문자 구분">
+        <input type="checkbox" id="wr-case-chk"> Aa
+      </label>
+      <label class="wr-opt" id="wr-whole-opt" title="단어 단위 일치">
+        <input type="checkbox" id="wr-whole-chk"> W
+      </label>
+      <button class="snip-close" id="wr-close">×</button>
+    </div>
+  </div>
+
+  <div class="wr-body">
+    <div class="wr-list" id="wr-list">
+      <!-- rows injected by JS -->
+    </div>
+    <div class="wr-add-row">
+      <button class="btn btn-ghost" id="wr-add-btn" style="font-size:11px;padding:6px 12px;gap:5px;flex:1;">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        교체 쌍 추가
+      </button>
+      <button class="btn btn-ghost" id="wr-preset-btn" style="font-size:11px;padding:6px 12px;">프리셋 ▾</button>
+    </div>
+  </div>
+
+  <div class="wr-footer">
+    <span class="wr-stat" id="wr-stat">교체 쌍 없음</span>
+    <button class="btn btn-ghost" id="wr-clear-all" style="font-size:10px;padding:5px 9px;color:var(--red);border-color:rgba(200,80,80,.3);">전체 삭제</button>
+    <button class="btn btn-teal" id="wr-preview-btn" style="font-size:11px;padding:6px 11px;">미리보기</button>
+    <button class="btn btn-gold" id="wr-apply-btn" style="font-size:11px;padding:6px 14px;">적용</button>
+  </div>
+</div>
+
+<!-- Preset menu (hidden) -->
+<div id="wr-preset-menu" style="
+  display:none;position:fixed;z-index:70;
+  background:var(--surface2);border:1px solid var(--border2);
+  border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,.5);
+  min-width:180px;overflow:hidden;
+">
+  <div style="padding:6px 0;">
+    <div class="wr-preset-item" data-preset="char-rename">캐릭터 이름 교체</div>
+    <div class="wr-preset-item" data-preset="localize">영어→한국어 태그</div>
+    <div class="wr-preset-item" data-preset="template-vars">템플릿 변수 정리</div>
+    <div class="wr-preset-item" data-preset="format-clean">형식 정리</div>
+  </div>
+</div>
+
+<!-- ══ SNIPPET DRAWER ════════════════════════════════ -->
+<div id="snip-drawer">
+  <div class="snip-header">
+    스니펫 라이브러리
+    <button class="snip-close" id="snip-close">×</button>
+  </div>
+  <div class="snip-sections">
+
+    <div>
+      <h4>변수 / 태그</h4>
+      <div class="snip-grid">
+        <div class="snip-card" data-snip="{{char}}"><span class="snip-card-title">{{char}}</span><span class="snip-card-desc">캐릭터 이름</span></div>
+        <div class="snip-card" data-snip="{{user}}"><span class="snip-card-title">{{user}}</span><span class="snip-card-desc">유저 이름</span></div>
+        <div class="snip-card" data-snip="{{char_persona}}"><span class="snip-card-title">{{char_persona}}</span><span class="snip-card-desc">캐릭터 페르소나</span></div>
+        <div class="snip-card" data-snip="&lt;START&gt;"><span class="snip-card-title">&lt;START&gt;</span><span class="snip-card-desc">대화 구분자</span></div>
+        <div class="snip-card" data-snip="[INST]  [/INST]"><span class="snip-card-title">[INST]…[/INST]</span><span class="snip-card-desc">Llama 인스트럭션</span></div>
+        <div class="snip-card" data-snip="&lt;|system|&gt;  &lt;|end|&gt;"><span class="snip-card-title">&lt;|system|&gt;</span><span class="snip-card-desc">시스템 태그</span></div>
+      </div>
+    </div>
+
+    <div>
+      <h4>봇 프롬프트 템플릿</h4>
+      <div class="snip-grid">
+        <div class="snip-card" data-snip-template="persona">
+          <span class="snip-card-title">Persona Block</span>
+          <span class="snip-card-desc">캐릭터 기본 설정</span>
+        </div>
+        <div class="snip-card" data-snip-template="scenario">
+          <span class="snip-card-title">Scenario</span>
+          <span class="snip-card-desc">배경 설명 블록</span>
+        </div>
+        <div class="snip-card" data-snip-template="dialogue">
+          <span class="snip-card-title">Example Dialogue</span>
+          <span class="snip-card-desc">예시 대화 블록</span>
+        </div>
+        <div class="snip-card" data-snip-template="writing-style">
+          <span class="snip-card-title">Writing Style</span>
+          <span class="snip-card-desc">문체 지시 블록</span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <h4>로어북 엔트리</h4>
+      <div class="snip-grid">
+        <div class="snip-card" data-snip-template="lore-world">
+          <span class="snip-card-title">World Info</span>
+          <span class="snip-card-desc">세계관 항목</span>
+        </div>
+        <div class="snip-card" data-snip-template="lore-char">
+          <span class="snip-card-title">Character Entry</span>
+          <span class="snip-card-desc">인물 로어북 항목</span>
+        </div>
+        <div class="snip-card" data-snip-template="lore-place">
+          <span class="snip-card-title">Place / Location</span>
+          <span class="snip-card-desc">장소 로어북 항목</span>
+        </div>
+        <div class="snip-card" data-snip-template="lore-event">
+          <span class="snip-card-title">Event / History</span>
+          <span class="snip-card-desc">사건·역사 항목</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div id="toast"></div>
+<input type="file" id="file-input" accept=".txt,.md,.json,.yaml,.yml,.csv,.log,.html,.xml">
+
+<script>
+// ── marked config ──────────────────────────────────────
+marked.setOptions({ breaks: true, gfm: true });
+
+// ── Theme toggle ───────────────────────────────────────
+(function initTheme() {
+  const saved = localStorage.getItem('pe-theme');
+  if (saved === 'light') document.documentElement.dataset.theme = 'light';
+})();
+
+document.getElementById('theme-btn').addEventListener('click', () => {
+  const html = document.documentElement;
+  const isLight = html.dataset.theme === 'light';
+  html.dataset.theme = isLight ? '' : 'light';
+  localStorage.setItem('pe-theme', isLight ? 'dark' : 'light');
+});
+
+// ── refs ───────────────────────────────────────────────
+const editor    = document.getElementById('editor');
+const preview   = document.getElementById('preview');
+const paneWrap  = document.getElementById('pane-wrap');
+const status    = document.getElementById('status');
+const hdrStats  = document.getElementById('hdr-stats');
+const toast     = document.getElementById('toast');
+const unsavedDot= document.getElementById('unsaved-dot');
+const frBar     = document.getElementById('fr-bar');
+const frFind    = document.getElementById('fr-find');
+const frReplace = document.getElementById('fr-replace');
+const frCount   = document.getElementById('fr-count');
+const snipDrawer= document.getElementById('snip-drawer');
+const sizeLbl   = document.getElementById('size-lbl');
+const fnameDisp = document.getElementById('fname-display');
+const fnameInput= document.getElementById('fname-input');
+
+let currentFilename = 'untitled.md';
+let fontSize = 14;
+let viewMode = 'edit'; // edit | split | preview
+let frMatchIdx = 0;
+let frMatches = [];
+let toastTimer;
+let savedContent = '';
+
+// ── Snippet templates ──────────────────────────────────
+const TEMPLATES = {
+  persona: `# {{char}} - Persona
+
+**Name:** {{char}}
+**Age:** 
+**Gender:** 
+**Appearance:** 
+
+## Personality
+{{char}} is ...
+
+## Background
+...
+
+## Behavior Notes
+- 
+- 
+`,
+  scenario: `# Scenario
+
+> Setting the scene for the roleplay.
+
+{{user}} and {{char}} are ...
+
+**Time:** 
+**Place:** 
+**Mood/Tone:** 
+`,
+  dialogue: `# Example Dialogue
+
+<START>
+{{user}}: 
+{{char}}: 
+<START>
+{{user}}: 
+{{char}}: 
+`,
+  'writing-style': `# Writing Style
+
+- Write in **third person** / **first person**.
+- Responses should be **2–4 paragraphs**.
+- Use *italics* for inner thoughts and \`monospace\` for system outputs.
+- Avoid ending every message with a question.
+- Tone: 
+`,
+  'lore-world': `## 세계관 항목명
+
+**Keywords:** keyword1, keyword2
+
+세계관 설명 텍스트. 이 항목은 키워드가 대화에 등장할 때 주입됩니다.
+
+- 특징 1
+- 특징 2
+`,
+  'lore-char': `## 인물명
+
+**Keywords:** 인물명, 별명
+
+**소속:** 
+**역할:** 
+**외형:** 
+
+인물 설명 텍스트.
+`,
+  'lore-place': `## 장소명
+
+**Keywords:** 장소명, 지명
+
+**위치:** 
+**특징:** 
+
+장소 설명 텍스트.
+`,
+  'lore-event': `## 사건명 / 역사적 사건
+
+**Keywords:** 사건명
+
+**시기:** 
+**관련 인물:** 
+
+사건 설명 텍스트.
+`,
+};
+
+// ── Stats ──────────────────────────────────────────────
+function updateStats() {
+  const t = editor.value;
+  const chars = t.length;
+  const lines = t ? t.split('\n').length : 0;
+  const words = t.trim() ? t.trim().split(/\s+/).length : 0;
+  status.textContent = `${chars.toLocaleString()}자 · ${lines}줄 · ${words}단어`;
+  hdrStats.textContent = `${chars.toLocaleString()}자`;
+  unsavedDot.style.display = (t !== savedContent) ? 'block' : 'none';
+}
+
+// ── Preview render ─────────────────────────────────────
+function renderPreview() {
+  if (viewMode === 'edit') return;
+  let html = marked.parse(editor.value || '');
+  // highlight {{var}} and <TAG> patterns
+  html = html.replace(/\{\{(\w+)\}\}/g, '<span class="var-tag">{{$1}}</span>');
+  html = html.replace(/&lt;(\w+)&gt;/g, '<span class="inst-tag">&lt;$1&gt;</span>');
+  preview.innerHTML = html;
+}
+
+editor.addEventListener('input', () => { updateStats(); renderPreview(); });
+updateStats();
+
+// ── View tabs ──────────────────────────────────────────
+const editorSlot = document.getElementById('editor-slot');
+document.querySelectorAll('.vtab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    viewMode = tab.dataset.view;
+    document.querySelectorAll('.vtab').forEach(t => t.classList.toggle('active', t === tab));
+
+    // editor slot + preview visibility
+    editorSlot.style.display = (viewMode === 'preview') ? 'none' : 'flex';
+    preview.style.display    = (viewMode === 'edit')    ? 'none' : 'block';
+
+    if (viewMode === 'split') {
+      paneWrap.classList.add('split');
+      editorSlot.style.display = 'flex';
+    } else {
+      paneWrap.classList.remove('split');
+    }
+
+    renderPreview();
+    document.getElementById('md-toolbar').style.display = (viewMode === 'preview') ? 'none' : '';
+  });
+});
+
+// ── Filename ───────────────────────────────────────────
+fnameDisp.addEventListener('click', () => {
+  fnameDisp.style.display = 'none';
+  fnameInput.style.display = 'block';
+  fnameInput.value = currentFilename;
+  fnameInput.focus(); fnameInput.select();
+});
+function commitFname() {
+  let v = fnameInput.value.trim() || 'untitled.md';
+  if (!v.includes('.')) v += '.md';
+  currentFilename = v;
+  fnameDisp.textContent = v;
+  fnameDisp.style.display = '';
+  fnameInput.style.display = 'none';
+}
+fnameInput.addEventListener('blur', commitFname);
+fnameInput.addEventListener('keydown', e => { if(e.key==='Enter'){e.preventDefault();commitFname();} });
+
+// ── Import ─────────────────────────────────────────────
+document.getElementById('import-btn').addEventListener('click', () =>
+  document.getElementById('file-input').click());
+
+document.getElementById('file-input').addEventListener('change', e => {
+  const f = e.target.files[0]; if(!f) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    editor.value = ev.target.result;
+    currentFilename = f.name;
+    fnameDisp.textContent = f.name;
+    savedContent = ev.target.result;
+    updateStats(); renderPreview();
+    showToast(`"${f.name}" 불러오기 완료`);
+  };
+  reader.readAsText(f, 'UTF-8');
+  e.target.value = '';
+});
+
+// ── Export ─────────────────────────────────────────────
+document.getElementById('export-btn').addEventListener('click', () => {
+  const blob = new Blob([editor.value], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = currentFilename; a.click();
+  URL.revokeObjectURL(url);
+  savedContent = editor.value;
+  updateStats();
+  showToast(`"${currentFilename}" 저장 완료`);
+});
+
+// ── New ────────────────────────────────────────────────
+document.getElementById('new-btn').addEventListener('click', () => {
+  if(editor.value && !confirm('현재 내용이 사라집니다. 계속할까요?')) return;
+  editor.value = ''; currentFilename = 'untitled.md';
+  fnameDisp.textContent = currentFilename;
+  savedContent = ''; updateStats(); renderPreview();
+  editor.focus();
+});
+
+// ── Clear ──────────────────────────────────────────────
+document.getElementById('clear-btn').addEventListener('click', () => {
+  if(!editor.value) return;
+  if(confirm('전체 내용을 지울까요?')) {
+    editor.value = ''; updateStats(); renderPreview(); editor.focus();
+  }
+});
+
+// ── MD Toolbar ─────────────────────────────────────────
+function insertWrap(before, after='') {
+  const s = editor.selectionStart, e2 = editor.selectionEnd;
+  const sel = editor.value.substring(s, e2);
+  const ins = before + (sel || '텍스트') + after;
+  editor.value = editor.value.substring(0,s) + ins + editor.value.substring(e2);
+  editor.focus();
+  if(sel) {
+    editor.setSelectionRange(s+before.length, s+before.length+sel.length);
+  } else {
+    editor.setSelectionRange(s+before.length, s+before.length+2);
+  }
+  updateStats(); renderPreview();
+}
+
+function insertLinePrefix(prefix) {
+  const s = editor.selectionStart;
+  const before = editor.value.substring(0, s);
+  const lineStart = before.lastIndexOf('\n') + 1;
+  editor.value = editor.value.substring(0, lineStart) + prefix + editor.value.substring(lineStart);
+  editor.focus();
+  editor.setSelectionRange(s + prefix.length, s + prefix.length);
+  updateStats(); renderPreview();
+}
+
+document.querySelectorAll('[data-wrap]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const w = btn.dataset.wrap;
+    if ('line' in btn.dataset) { insertLinePrefix(w); }
+    else { insertWrap(w, w); }
+  });
+});
+
+document.querySelector('[data-block-code]').addEventListener('click', () => {
+  const s = editor.selectionStart, e2 = editor.selectionEnd;
+  const sel = editor.value.substring(s, e2);
+  const ins = '```\n' + (sel || 'code') + '\n```';
+  editor.value = editor.value.substring(0,s) + ins + editor.value.substring(e2);
+  editor.focus(); updateStats(); renderPreview();
+});
+
+document.querySelector('[data-hr]').addEventListener('click', () => {
+  const s = editor.selectionStart;
+  const ins = '\n\n---\n\n';
+  editor.value = editor.value.substring(0,s) + ins + editor.value.substring(s);
+  editor.focus(); editor.setSelectionRange(s+ins.length, s+ins.length);
+  updateStats(); renderPreview();
+});
+
+// ── Quick inserts (data-insert) ────────────────────────
+document.querySelectorAll('[data-insert]').forEach(btn => {
+  btn.addEventListener('click', () => insertAtCursor(btn.dataset.insert));
+});
+
+function insertAtCursor(text) {
+  const s = editor.selectionStart, e2 = editor.selectionEnd;
+  editor.value = editor.value.substring(0,s) + text + editor.value.substring(e2);
+  editor.focus();
+  editor.setSelectionRange(s+text.length, s+text.length);
+  updateStats(); renderPreview();
+}
+
+// ── Snippet drawer ─────────────────────────────────────
+document.getElementById('snip-open-btn').addEventListener('click', () =>
+  snipDrawer.classList.add('open'));
+document.getElementById('snip-close').addEventListener('click', () =>
+  snipDrawer.classList.remove('open'));
+snipDrawer.addEventListener('click', e => {
+  if(e.target === snipDrawer) snipDrawer.classList.remove('open');
+});
+
+document.querySelectorAll('[data-snip]').forEach(el => {
+  el.addEventListener('click', () => {
+    // decode HTML entities
+    const div = document.createElement('div');
+    div.innerHTML = el.dataset.snip;
+    insertAtCursor(div.textContent);
+    snipDrawer.classList.remove('open');
+    showToast('스니펫 삽입됨');
+  });
+});
+
+document.querySelectorAll('[data-snip-template]').forEach(el => {
+  el.addEventListener('click', () => {
+    const tmpl = TEMPLATES[el.dataset.snipTemplate];
+    if(!tmpl) return;
+    const s = editor.selectionStart;
+    editor.value = editor.value.substring(0,s) + tmpl + editor.value.substring(s);
+    editor.focus();
+    editor.setSelectionRange(s, s+tmpl.length);
+    updateStats(); renderPreview();
+    snipDrawer.classList.remove('open');
+    showToast('템플릿 삽입됨');
+  });
+});
+
+// ── Find / Replace ────────────────────────────────────
+document.getElementById('fr-toggle-btn').addEventListener('click', () => {
+  frBar.classList.toggle('open');
+  if(frBar.classList.contains('open')) frFind.focus();
+  else { frMatches=[]; frCount.textContent=''; }
+});
+document.getElementById('fr-close').addEventListener('click', () => {
+  frBar.classList.remove('open');
+  frMatches=[]; frCount.textContent='';
+});
+
+function buildMatches() {
+  const q = frFind.value;
+  if(!q){ frMatches=[]; frCount.textContent=''; return; }
+  const esc = q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  frMatches = [...editor.value.matchAll(new RegExp(esc,'gi'))];
+  frCount.textContent = frMatches.length ? `${frMatches.length}개` : '없음';
+}
+
+// 타이핑 중엔 개수만 표시, 이동은 하지 않음
+frFind.addEventListener('input', () => { frMatchIdx = 0; buildMatches(); });
+
+// Enter 키로만 첫 번째 결과로 이동
+frFind.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); buildMatches(); jumpToMatch(); }
+});
+
+function jumpToMatch() {
+  if(!frMatches.length) return;
+  frMatchIdx = ((frMatchIdx % frMatches.length) + frMatches.length) % frMatches.length;
+  const m = frMatches[frMatchIdx];
+  editor.focus();
+  editor.setSelectionRange(m.index, m.index + frFind.value.length);
+  frCount.textContent = `${frMatchIdx+1}/${frMatches.length}`;
+}
+
+document.getElementById('fr-prev').addEventListener('click', () => { frMatchIdx--; buildMatches(); jumpToMatch(); });
+document.getElementById('fr-next').addEventListener('click', () => { frMatchIdx++; buildMatches(); jumpToMatch(); });
+
+document.getElementById('fr-replace-btn').addEventListener('click', () => {
+  buildMatches();
+  if(!frMatches.length) return;
+  const m = frMatches[frMatchIdx % frMatches.length];
+  const val = editor.value;
+  editor.value = val.substring(0,m.index) + frReplace.value + val.substring(m.index+frFind.value.length);
+  buildMatches(); jumpToMatch();
+  updateStats(); renderPreview();
+});
+
+document.getElementById('fr-replace-all').addEventListener('click', () => {
+  const q = frFind.value; if(!q) return;
+  const esc = q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const count = (editor.value.match(new RegExp(esc,'gi'))||[]).length;
+  editor.value = editor.value.replace(new RegExp(esc,'gi'), frReplace.value);
+  buildMatches(); updateStats(); renderPreview();
+  showToast(`${count}개 교체 완료`);
+});
+
+// ── Font size ─────────────────────────────────────────
+function setFontSize(n) {
+  fontSize = Math.max(10,Math.min(24,n));
+  editor.style.fontSize = fontSize+'px';
+  sizeLbl.textContent = fontSize+'px';
+}
+document.getElementById('sz-dec').addEventListener('click', () => setFontSize(fontSize-1));
+document.getElementById('sz-inc').addEventListener('click', () => setFontSize(fontSize+1));
+
+// ── Tab key ───────────────────────────────────────────
+editor.addEventListener('keydown', e => {
+  if(e.key === 'Tab') {
+    e.preventDefault();
+    const s=editor.selectionStart, en=editor.selectionEnd;
+    editor.value = editor.value.substring(0,s)+'    '+editor.value.substring(en);
+    editor.selectionStart = editor.selectionEnd = s+4;
+    updateStats();
+  }
+});
+
+// ══ WORD REPLACE MANAGER ════════════════════════════
+const wrDrawer    = document.getElementById('wr-drawer');
+const wrList      = document.getElementById('wr-list');
+const wrBadge     = document.getElementById('wr-badge');
+const wrStat      = document.getElementById('wr-stat');
+const wrToolbarBadge = document.getElementById('wr-toolbar-badge');
+const wrCaseChk   = document.getElementById('wr-case-chk');
+const wrWholeChk  = document.getElementById('wr-whole-chk');
+const wrCaseOpt   = document.getElementById('wr-case-opt');
+const wrWholeOpt  = document.getElementById('wr-whole-opt');
+const presetMenu  = document.getElementById('wr-preset-menu');
+
+// state: array of {id, from, to, enabled}
+let wrPairs = [];
+let wrIdCtr = 0;
+
+const PRESETS = {
+  'char-rename': [
+    { from: 'Character', to: '{{char}}' },
+    { from: 'Player',    to: '{{user}}' },
+    { from: 'AI',        to: '{{char}}' },
+  ],
+  'localize': [
+    { from: '[System]',  to: '[시스템]' },
+    { from: '[Note]',    to: '[메모]' },
+    { from: 'Example:',  to: '예시:' },
+    { from: 'Scenario:', to: '시나리오:' },
+  ],
+  'template-vars': [
+    { from: '<char_name>', to: '{{char}}' },
+    { from: '<user_name>', to: '{{user}}' },
+    { from: '{name}',      to: '{{char}}' },
+    { from: '{player}',    to: '{{user}}' },
+  ],
+  'format-clean': [
+    { from: '...',  to: '…' },
+    { from: ' - ',  to: ' — ' },
+    { from: '"',    to: '"' },
+  ],
+};
+
+function wrUpdateMeta() {
+  const total = wrPairs.length;
+  const active = wrPairs.filter(p => p.enabled && p.from.trim()).length;
+  wrBadge.textContent = active;
+  wrToolbarBadge.style.display = active > 0 ? 'block' : 'none';
+  if (total === 0) {
+    wrStat.textContent = '교체 쌍 없음';
+  } else {
+    wrStat.textContent = `총 ${total}쌍 · 활성 ${active}쌍`;
+  }
+}
+
+function wrBuildRow(pair) {
+  const row = document.createElement('div');
+  row.className = 'wr-row';
+  row.dataset.id = pair.id;
+  row.innerHTML = `
+    <input type="checkbox" class="wr-toggle" ${pair.enabled ? 'checked' : ''} title="활성화">
+    <input type="text" class="wr-from" value="${escHtml(pair.from)}" placeholder="찾을 단어" spellcheck="false" autocomplete="off">
+    <span class="wr-arrow">→</span>
+    <input type="text" class="wr-to"   value="${escHtml(pair.to)}"   placeholder="바꿀 단어" spellcheck="false" autocomplete="off">
+    <button class="wr-del" title="삭제">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  `;
+
+  row.querySelector('.wr-toggle').addEventListener('change', e => {
+    pair.enabled = e.target.checked;
+    row.classList.toggle('disabled', !pair.enabled);
+    wrUpdateMeta();
+  });
+  row.querySelector('.wr-from').addEventListener('input', e => {
+    pair.from = e.target.value;
+    wrUpdateMeta();
+  });
+  row.querySelector('.wr-to').addEventListener('input', e => {
+    pair.to = e.target.value;
+  });
+  row.querySelector('.wr-del').addEventListener('click', () => {
+    wrPairs = wrPairs.filter(p => p.id !== pair.id);
+    row.remove();
+    wrUpdateMeta();
+  });
+
+  return row;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function wrAddPair(from='', to='', enabled=true) {
+  const pair = { id: ++wrIdCtr, from, to, enabled };
+  wrPairs.push(pair);
+  wrList.appendChild(wrBuildRow(pair));
+  wrUpdateMeta();
+  return pair;
+}
+
+function wrRender() {
+  wrList.innerHTML = '';
+  wrPairs.forEach(p => wrList.appendChild(wrBuildRow(p)));
+  wrUpdateMeta();
+}
+
+// Open / close
+document.getElementById('wr-open-btn').addEventListener('click', () => {
+  wrDrawer.classList.add('open');
+  snipDrawer.classList.remove('open');
+});
+document.getElementById('wr-close').addEventListener('click', () => wrDrawer.classList.remove('open'));
+
+// Case / whole word toggles
+[wrCaseOpt, wrWholeOpt].forEach(opt => {
+  opt.addEventListener('click', () => {
+    opt.classList.toggle('active');
+  });
+});
+
+// Add row
+document.getElementById('wr-add-btn').addEventListener('click', () => {
+  const pair = wrAddPair();
+  // focus from field
+  setTimeout(() => {
+    const rows = wrList.querySelectorAll('.wr-row');
+    const last = rows[rows.length - 1];
+    if (last) last.querySelector('.wr-from').focus();
+  }, 30);
+});
+
+// Clear all
+document.getElementById('wr-clear-all').addEventListener('click', () => {
+  if (!wrPairs.length) return;
+  if (confirm('모든 교체 쌍을 삭제할까요?')) {
+    wrPairs = [];
+    wrList.innerHTML = '';
+    wrUpdateMeta();
+  }
+});
+
+// Preset menu
+const wrPresetBtn = document.getElementById('wr-preset-btn');
+wrPresetBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  const rect = wrPresetBtn.getBoundingClientRect();
+  presetMenu.style.bottom = (window.innerHeight - rect.top + 6) + 'px';
+  presetMenu.style.left = rect.left + 'px';
+  presetMenu.style.display = presetMenu.style.display === 'none' ? 'block' : 'none';
+});
+document.addEventListener('click', () => { presetMenu.style.display = 'none'; });
+
+document.querySelectorAll('.wr-preset-item').forEach(item => {
+  item.addEventListener('click', e => {
+    e.stopPropagation();
+    const pairs = PRESETS[item.dataset.preset] || [];
+    pairs.forEach(p => wrAddPair(p.from, p.to));
+    presetMenu.style.display = 'none';
+    showToast(`프리셋 ${pairs.length}쌍 추가됨`);
+  });
+});
+
+// Preview
+document.getElementById('wr-preview-btn').addEventListener('click', () => {
+  const active = wrPairs.filter(p => p.enabled && p.from.trim());
+  if (!active.length) { showToast('활성화된 교체 쌍이 없습니다'); return; }
+
+  let previewText = editor.value;
+  let totalCount = 0;
+  const caseSensitive = wrCaseOpt.classList.contains('active');
+  const wholeWord     = wrWholeOpt.classList.contains('active');
+
+  const lines = active.map(p => {
+    const flags = caseSensitive ? 'g' : 'gi';
+    const escaped = p.from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pat = wholeWord ? `\\b${escaped}\\b` : escaped;
+    const re = new RegExp(pat, flags);
+    const matches = (previewText.match(re) || []).length;
+    totalCount += matches;
+    return `<span class="wr-preview-chip wr-from-chip">${escHtml(p.from)}</span> → <span class="wr-preview-chip wr-to-chip">${escHtml(p.to)}</span>  <span style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text-faint);">${matches}건</span>`;
+  }).join('\n');
+
+  // show result in a quick overlay
+  const overlay = document.createElement('div');
+  overlay.style.cssText = `
+    position:fixed;inset:0;z-index:80;
+    background:rgba(0,0,0,.7);
+    display:flex;align-items:flex-end;
+    backdrop-filter:blur(2px);
+  `;
+  overlay.innerHTML = `
+    <div style="
+      background:var(--surface);border-top:1px solid var(--border2);
+      width:100%;max-height:55dvh;overflow-y:auto;
+      padding:16px;
+      font-family:'JetBrains Mono',monospace;
+    ">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <span style="font-family:'Cinzel',serif;font-size:11px;color:var(--gold);letter-spacing:.1em;">교체 미리보기</span>
+        <span style="font-size:10px;color:var(--text-muted);">총 ${totalCount}건 교체 예정</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;font-size:12px;line-height:2;">${lines}</div>
+      <div style="display:flex;gap:6px;">
+        <button id="ov-cancel" class="btn btn-ghost" style="flex:1;font-size:12px;">취소</button>
+        <button id="ov-apply"  class="btn btn-gold"  style="flex:1;font-size:12px;">지금 적용</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  overlay.querySelector('#ov-cancel').addEventListener('click', () => overlay.remove());
+  overlay.querySelector('#ov-apply').addEventListener('click', () => {
+    overlay.remove();
+    wrDoApply();
+  });
+  overlay.addEventListener('click', e => { if(e.target === overlay) overlay.remove(); });
+});
+
+// Apply  — guard against rapid double-tap
+let wrApplying = false;
+document.getElementById('wr-apply-btn').addEventListener('click', () => {
+  if (wrApplying) return;
+  wrDoApply();
+});
+
+function wrDoApply() {
+  if (wrApplying) return;
+  const active = wrPairs.filter(p => p.enabled && p.from.trim());
+  if (!active.length) { showToast('활성화된 교체 쌍이 없습니다'); return; }
+
+  wrApplying = true;
+  const applyBtn = document.getElementById('wr-apply-btn');
+  applyBtn.setAttribute('data-applying', '1');
+
+  const caseSensitive = wrCaseOpt.classList.contains('active');
+  const wholeWord     = wrWholeOpt.classList.contains('active');
+
+  // Snapshot the text ONCE before any replacements
+  let text = editor.value;
+  let totalCount = 0;
+
+  active.forEach(p => {
+    const flags = caseSensitive ? 'g' : 'gi';
+    const escaped = p.from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pat = wholeWord ? `\\b${escaped}\\b` : escaped;
+    const re = new RegExp(pat, flags);
+    const matchCount = (text.match(re) || []).length;
+    totalCount += matchCount;
+    text = text.replace(re, p.to);
+  });
+
+  editor.value = text;
+  updateStats();
+  renderPreview();
+  showToast(`✦ ${active.length}개 규칙 · ${totalCount}건 교체 완료`);
+  wrDrawer.classList.remove('open');
+
+  // Release guard after short cooldown
+  setTimeout(() => {
+    wrApplying = false;
+    applyBtn.removeAttribute('data-applying');
+  }, 800);
+}
+
+
+// ══ MARKDOWN CHECKER — gutter edition ═══════════════
+const mdcDrawer  = document.getElementById('mdc-drawer');
+const mdcList    = document.getElementById('mdc-list');
+const mdcSummary = document.getElementById('mdc-summary');
+const mdcScore   = document.getElementById('mdc-score');
+const mdcBadge   = document.getElementById('mdc-toolbar-badge');
+const gutter     = document.getElementById('editor-gutter');
+
+// Scroll sync: gutter follows editor scroll
+editor.addEventListener('scroll', syncGutterScroll);
+function syncGutterScroll() {
+  // gutter marks use absolute top relative to gutter; handled in renderGutter
+  renderGutter(window.__lastIssues || []);
+}
+
+// Auto-check on input (debounced 600ms)
+let mdcAutoTimer = null;
+editor.addEventListener('input', () => {
+  clearTimeout(mdcAutoTimer);
+  mdcAutoTimer = setTimeout(() => {
+    const issues = computeIssues(editor.value);
+    window.__lastIssues = issues;
+    renderGutter(issues);
+    updateMdcBadge(issues);
+    if (mdcDrawer.classList.contains('open')) renderMdcPanel(issues);
+  }, 600);
+});
+
+// Open / close
+document.getElementById('mdc-open-btn').addEventListener('click', () => {
+  mdcDrawer.classList.add('open');
+  wrDrawer.classList.remove('open');
+  snipDrawer.classList.remove('open');
+  runMdCheck();
+});
+document.getElementById('mdc-close').addEventListener('click', () => mdcDrawer.classList.remove('open'));
+document.getElementById('mdc-run-btn').addEventListener('click', runMdCheck);
+
+function runMdCheck() {
+  const issues = computeIssues(editor.value);
+  window.__lastIssues = issues;
+  renderGutter(issues);
+  updateMdcBadge(issues);
+  renderMdcPanel(issues);
+}
+
+// ── computeIssues ───────────────────────────────────────
+function computeIssues(text) {
+  const lines = text.split('\n');
+  const issues = [];
+
+  // line offset table
+  const lineOffsets = [];
+  let off = 0;
+  for (const ln of lines) { lineOffsets.push(off); off += ln.length + 1; }
+
+  function add(sev, msg, sub, lineNum, from, to) {
+    issues.push({ sev, msg, sub: sub || null,
+      line: lineNum ?? null,
+      from: from ?? null,
+      to:   to   ?? null });
+  }
+
+  if (!text.trim()) {
+    add('info', '문서가 비어 있습니다', '내용을 입력하면 검사합니다');
+    return issues;
+  }
+
+  // ── 헤딩 # 뒤 공백 없음 ──────────────────────────────
+  lines.forEach((line, li) => {
+    if (/^#{1,6}[^#\s]/.test(line)) {
+      const start = lineOffsets[li];
+      add('error', '헤딩 구문 오류: # 뒤 공백 필요',
+        `"${line.substring(0, Math.min(line.length, 24))}"`,
+        li + 1, start, start + line.length);
+    }
+  });
+
+  // ── 목록 기호 뒤 공백 없음 (- * +) ──────────────────
+  lines.forEach((line, li) => {
+    if (/^(\s*)([-*+])([^\s\-*+>])/.test(line)) {
+      const start = lineOffsets[li];
+      add('warning', '목록 구문 오류: -, *, + 뒤 공백 필요',
+        `"${line.substring(0, Math.min(line.length, 24))}"`,
+        li + 1, start, start + line.length);
+    }
+  });
+
+  // ── 번호 목록 뒤 공백 없음 (1.text) ─────────────────
+  lines.forEach((line, li) => {
+    if (/^\d+\.[^\s]/.test(line)) {
+      const start = lineOffsets[li];
+      add('warning', '번호 목록 구문 오류: 숫자. 뒤 공백 필요',
+        `"${line.substring(0, Math.min(line.length, 24))}"`,
+        li + 1, start, start + line.length);
+    }
+  });
+
+  // ── 인용 > 뒤 공백 없음 ─────────────────────────────
+  lines.forEach((line, li) => {
+    if (/^>([^\s>])/.test(line)) {
+      const start = lineOffsets[li];
+      add('warning', '인용 구문 오류: > 뒤 공백 권장',
+        `"${line.substring(0, Math.min(line.length, 24))}"`,
+        li + 1, start, start + line.length);
+    }
+  });
+
+  // ── 굵게 ** 닫힘 불일치 ──────────────────────────────
+  {
+    const pos = [...text.matchAll(/\*\*/g)].map(m => m.index);
+    if (pos.length % 2 !== 0) {
+      const last = pos[pos.length - 1];
+      const ln = text.substring(0, last).split('\n').length;
+      add('error', '굵게(**) 닫힘 불일치',
+        `** 마커 ${pos.length}개 (홀수)`,
+        ln, last, last + 2);
+    }
+  }
+
+  // ── 기울임 * 닫힘 불일치 ─────────────────────────────
+  {
+    const singles = [];
+    let i = 0;
+    while (i < text.length) {
+      if (text[i] === '*') {
+        if (text[i+1] === '*') { i += 2; continue; }
+        singles.push(i); i++; continue;
+      }
+      i++;
+    }
+    if (singles.length % 2 !== 0) {
+      const last = singles[singles.length - 1];
+      const ln = text.substring(0, last).split('\n').length;
+      add('error', '기울임(*) 닫힘 불일치',
+        `* 마커 ${singles.length}개 (홀수)`,
+        ln, last, last + 1);
+    }
+  }
+
+  // ── 인라인 코드 ` 닫힘 불일치 ───────────────────────
+  {
+    const bts = [...text.matchAll(/(?<!`)`(?!`)/g)].map(m => m.index);
+    if (bts.length % 2 !== 0) {
+      const last = bts[bts.length - 1];
+      const ln = text.substring(0, last).split('\n').length;
+      add('error', '인라인 코드(`) 닫힘 불일치',
+        '` 마커 홀수개', ln, last, last + 1);
+    }
+  }
+
+  // ── CBS {{ }} 짝 불일치 ──────────────────────────────
+  {
+    const opens  = [...text.matchAll(/\{\{/g)].map(m => m.index);
+    const closes = [...text.matchAll(/\}\}/g)].map(m => m.index);
+    if (opens.length !== closes.length) {
+      const more = opens.length > closes.length ? opens : closes;
+      const last = more[more.length - 1];
+      const ln = text.substring(0, last).split('\n').length;
+      add('error', 'CBS 중괄호 짝 불일치',
+        `{{ ${opens.length}개 / }} ${closes.length}개`,
+        ln, last, last + 2);
+    }
+  }
+
+  // ── 빈 링크 URL []() ────────────────────────────────
+  for (const m of text.matchAll(/\[([^\]]*)\]\(\s*\)/g)) {
+    const ln = text.substring(0, m.index).split('\n').length;
+    add('warning', '링크 URL 비어있음', `[${m[1]}]()`,
+      ln, m.index, m.index + m[0].length);
+  }
+
+  // ── 빈 헤딩 ─────────────────────────────────────────
+  lines.forEach((line, li) => {
+    if (/^#{1,6}\s*$/.test(line)) {
+      const start = lineOffsets[li];
+      add('warning', '빈 헤딩', `"${line}"`, li + 1, start, start + line.length);
+    }
+  });
+
+  // ── 헤딩 레벨 건너뜀 ────────────────────────────────
+  let lastHLv = 0;
+  lines.forEach((line, li) => {
+    const m = line.match(/^(#{1,6})\s/);
+    if (m) {
+      const lv = m[1].length;
+      if (lastHLv > 0 && lv > lastHLv + 1) {
+        const start = lineOffsets[li];
+        add('warning', `헤딩 레벨 건너뜀 (H${lastHLv}→H${lv})`, '중간 헤딩 누락',
+          li + 1, start, start + line.length);
+      }
+      lastHLv = lv;
+    }
+  });
+
+  // ── 코드 블록 ``` 짝 불일치 ──────────────────────────
+  {
+    const fences = lines.filter(l => /^```/.test(l.trim())).length;
+    if (fences % 2 !== 0) {
+      add('error', '코드 블록(```) 닫힘 불일치', `\`\`\` 마커 ${fences}개 (홀수)`);
+    }
+  }
+
+  // ── 매우 긴 줄 ──────────────────────────────────────
+  lines.forEach((line, li) => {
+    if (line.length > 300) {
+      const start = lineOffsets[li];
+      add('info', `매우 긴 줄 (${line.length}자)`, '일부 플랫폼 렌더링 이슈',
+        li + 1, start, start + line.length);
+    }
+  });
+
+  // ── 연속 빈 줄 4개 이상 ──────────────────────────────
+  for (const m of text.matchAll(/\n{4,}/g)) {
+    const ln = text.substring(0, m.index).split('\n').length;
+    add('info', `연속 빈 줄 (${m[0].length - 1}줄)`, '가독성 저하',
+      ln, m.index, m.index + m[0].length);
+  }
+
+  return issues;
+}
+
+// ── Gutter render ────────────────────────────────────────
+function renderGutter(issues) {
+  gutter.innerHTML = '';
+  if (!issues.length) return;
+
+  const lineH     = parseFloat(getComputedStyle(editor).lineHeight) || 24.5;
+  const padTop    = 14; // editor padding-top
+  const scroll    = editor.scrollTop;
+  const gutterH   = gutter.offsetHeight;
+
+  // Group issues by line
+  const byLine = {};
+  for (const iss of issues) {
+    if (!iss.line) continue;
+    const ln = iss.line;
+    if (!byLine[ln] || sevOrder(iss.sev) < sevOrder(byLine[ln].sev)) {
+      byLine[ln] = iss;
+    }
+  }
+
+  for (const [ln, iss] of Object.entries(byLine)) {
+    const topY = padTop + (parseInt(ln) - 1) * lineH + lineH * 0.5 - scroll;
+    if (topY < 0 || topY > gutterH + lineH) continue; // out of view
+    const dot = document.createElement('div');
+    dot.className = `gutter-mark ${iss.sev}`;
+    dot.style.top = topY + 'px';
+    dot.title = iss.msg;
+    gutter.appendChild(dot);
+  }
+}
+
+function sevOrder(s) { return {error:0,warning:1,info:2}[s] ?? 3; }
+
+// ── Badge ─────────────────────────────────────────────────
+function updateMdcBadge(issues) {
+  const errors   = issues.filter(i => i.sev === 'error').length;
+  const warnings = issues.filter(i => i.sev === 'warning').length;
+  const show = (errors + warnings) > 0;
+  mdcBadge.style.display    = show ? 'block' : 'none';
+  mdcBadge.style.background = errors > 0 ? 'var(--red)' : 'var(--gold)';
+}
+
+// ── Panel render ──────────────────────────────────────────
+function renderMdcPanel(issues) {
+  const errors   = issues.filter(i => i.sev === 'error').length;
+  const warnings = issues.filter(i => i.sev === 'warning').length;
+  const infos    = issues.filter(i => i.sev === 'info').length;
+
+  mdcSummary.innerHTML = '';
+  if (!issues.length) {
+    mdcSummary.innerHTML = '<span class="mdc-pill ok">&#10003; 이상 없음</span>';
+  } else {
+    if (errors)   mdcSummary.innerHTML += `<span class="mdc-pill error">오류 ${errors}</span>`;
+    if (warnings) mdcSummary.innerHTML += `<span class="mdc-pill warning">경고 ${warnings}</span>`;
+    if (infos)    mdcSummary.innerHTML += `<span class="mdc-pill info">정보 ${infos}</span>`;
+  }
+  mdcScore.innerHTML = '';
+
+  if (!issues.length) {
+    mdcList.innerHTML = '<div class="mdc-empty">&#10022; 검사 완료 &mdash; 문제 없음</div>';
+    return;
+  }
+
+  const order = {error:0, warning:1, info:2};
+  const sorted = [...issues].sort((a,b) => order[a.sev] - order[b.sev]);
+
+  mdcList.innerHTML = sorted.map(issue => {
+    const dFrom = issue.from != null ? `data-from="${issue.from}"` : '';
+    const dTo   = issue.to   != null ? `data-to="${issue.to}"`     : '';
+    const dLine = issue.line         ? `data-line="${issue.line}"`  : '';
+    const lineLabel = issue.line ? `<div class="mdc-issue-line">L${issue.line}</div>` : '';
+    const subLabel  = issue.sub  ? `<div class="mdc-issue-sub">${eH(issue.sub)}</div>` : '';
+    return `<div class="mdc-issue" ${dFrom} ${dTo} ${dLine}>
+      <div class="mdc-dot ${issue.sev}"></div>
+      <div style="flex:1;min-width:0;">
+        <div class="mdc-issue-text">${eH(issue.msg)}</div>${subLabel}
+      </div>${lineLabel}
+    </div>`;
+  }).join('');
+
+  mdcList.querySelectorAll('.mdc-issue').forEach(el => {
+    el.addEventListener('click', () => {
+      let from = el.dataset.from != null ? parseInt(el.dataset.from) : null;
+      let to   = el.dataset.to   != null ? parseInt(el.dataset.to)   : null;
+      if (from == null && el.dataset.line) {
+        const ln = parseInt(el.dataset.line);
+        const ls = editor.value.split('\n');
+        from = 0;
+        for (let i = 0; i < ln - 1 && i < ls.length; i++) from += ls[i].length + 1;
+        to = from + (ls[ln-1] || '').length;
+      }
+      if (from != null) {
+        editor.focus();
+        editor.setSelectionRange(from, isNaN(to) ? from : to);
+        const ln2 = editor.value.substring(0, from).split('\n').length;
+        const lh2 = parseFloat(getComputedStyle(editor).lineHeight) || 24;
+        editor.scrollTop = Math.max(0, (ln2 - 3) * lh2);
+        renderGutter(window.__lastIssues || []);
+      }
+      mdcDrawer.classList.remove('open');
+    });
+  });
+}
+
+function eH(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Toast
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+// Font size
+const _origSetFontSize = setFontSize;
+function setFontSize(n) {
+  _origSetFontSize(n);
+  setTimeout(() => renderGutter(window.__lastIssues || []), 50);
+}
+
+// Initial check
+setTimeout(() => {
+  const issues = computeIssues(editor.value);
+  window.__lastIssues = issues;
+  renderGutter(issues);
+  updateMdcBadge(issues);
+}, 400);
+
+// Init meta
+wrUpdateMeta();
+</script>
+</body>
+</html>
